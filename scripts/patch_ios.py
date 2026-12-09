@@ -1,23 +1,20 @@
 #!/usr/bin/env python3
 """
-يصلح مشروع iOS الذي ينشئه flutter create:
-1) Info.plist: إضافة أذونات الكاميرا والمايكروفون ومكتبة الصور (مطلوبة لحزم image_picker/record)
-2) Podfile: ضبط الحد الأدنى لإصدار iOS على 13.0
+Fixes the generated iOS scaffold: permissions, deployment target and disabled
+code signing for CI builds that package an unsigned IPA.
 """
 import re
 import sys
 from pathlib import Path
 
 
-def die(msg):
-    sys.exit("ERROR: " + msg)
+def die(message):
+    sys.exit("ERROR: " + message)
 
 
-# 1) Info.plist
 plist = Path("ios/Runner/Info.plist")
 if not plist.exists():
-    die("ios/Runner/Info.plist غير موجود — شغّل flutter create أولاً")
-
+    die("ios/Runner/Info.plist not found — run flutter create first")
 content = plist.read_text(encoding="utf-8")
 perms = """
 \t<key>NSCameraUsageDescription</key>
@@ -31,24 +28,16 @@ perms = """
 """
 if "NSCameraUsageDescription" not in content:
     if "</dict>" not in content:
-        die("لم أجد </dict> في Info.plist")
-    content = content.replace("</dict>", perms + "</dict>", 1)
-    plist.write_text(content, encoding="utf-8")
-    print("Info.plist: أذونات الكاميرا/المايك/الصور أضيفت")
+        die("Could not find </dict> in Info.plist")
+    plist.write_text(content.replace("</dict>", perms + "</dict>", 1), encoding="utf-8")
 
-# 2) Podfile
 podfile = Path("ios/Podfile")
 if not podfile.exists():
-    die("ios/Podfile غير موجود — شغّل flutter create أولاً")
-
+    die("ios/Podfile not found — run flutter create first")
 p = podfile.read_text(encoding="utf-8")
-if "platform :ios" in p:
-    p2, n = re.subn(r"#?\s*platform :ios, '[0-9.]+'", "platform :ios, '13.0'", p, count=1)
-    if n != 1:
-        die("لم أستطع تعديل سطر platform في Podfile")
-else:
+p2, n = re.subn(r"#?\s*platform :ios, '[0-9.]+'", "platform :ios, '13.0'", p, count=1)
+if n == 0:
     p2 = p.replace("target 'Runner' do", "platform :ios, '13.0'\n\ntarget 'Runner' do", 1)
-
 hook = """
 post_install do |installer|
   installer.pods_project.targets.each do |target|
@@ -60,9 +49,19 @@ end
 """
 if "post_install" not in p2:
     p2 = p2.rstrip() + "\n" + hook
-
 if p2 != p:
     podfile.write_text(p2, encoding="utf-8")
-    print("Podfile: iOS 13.0 + post_install hook")
 
-print("ios patch OK")
+# Flutter's --no-codesign is supplemented with explicit Xcode build settings;
+# this avoids Xcode demanding a Development Team on the GitHub-hosted runner.
+pbx = Path("ios/Runner.xcodeproj/project.pbxproj")
+if not pbx.exists():
+    die("ios/Runner.xcodeproj/project.pbxproj not found")
+project = pbx.read_text(encoding="utf-8")
+settings = "\n\t\t\t\tCODE_SIGNING_ALLOWED = NO;\n\t\t\t\tCODE_SIGNING_REQUIRED = NO;\n\t\t\t\tCODE_SIGN_IDENTITY = \"\";"
+project2, count = re.subn(r"(buildSettings = \{)", r"\1" + settings, project)
+if count == 0:
+    die("Could not locate Xcode build settings to disable signing")
+if project2 != project:
+    pbx.write_text(project2, encoding="utf-8")
+print("iOS patch OK")
