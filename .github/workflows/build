@@ -1,0 +1,81 @@
+name: Build PHENIXA Notes
+on: [push, workflow_dispatch]
+
+jobs:
+  ios:
+    name: iOS (iPhone)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.0'
+          channel: stable
+          cache: true
+
+      - name: Save our files before scaffold
+        run: |
+          mkdir -p "$RUNNER_TEMP/ours"
+          cp android/app/src/main/AndroidManifest.xml "$RUNNER_TEMP/ours/" 2>/dev/null || true
+
+      - name: Generate iOS scaffold
+        run: |
+          rm -rf ios android
+          flutter create --platforms=ios,android --org com.phenixa --project-name phenixa_notes .
+          python3 scripts/patch_ios.py
+          python3 scripts/patch_android.py
+
+      - name: Copy custom icons
+        run: |
+          rm -rf ios/Runner/Assets.xcassets/AppIcon.appiconset
+          cp -r assets/ios_icon/AppIcon.appiconset ios/Runner/Assets.xcassets/
+          cp -r assets/icons/mipmap-* android/app/src/main/res/
+
+      - name: Restore AndroidManifest
+        run: |
+          mkdir -p android/app/src/main
+          cp "$RUNNER_TEMP/ours/AndroidManifest.xml" android/app/src/main/AndroidManifest.xml
+
+      - run: flutter pub get
+      - run: flutter build ios --release --no-codesign
+
+      - name: Package unsigned IPA
+        run: |
+          cd build/ios/iphoneos
+          rm -rf Payload PHENIXA-Notes.ipa
+          mkdir Payload
+          cp -r Runner.app Payload/
+          zip -r PHENIXA-Notes.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PHENIXA-Notes-iOS
+          path: build/ios/iphoneos/PHENIXA-Notes.ipa
+
+  android:
+    name: Android
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.0'
+          channel: stable
+          cache: true
+      - run: cp android/app/src/main/AndroidManifest.xml "$RUNNER_TEMP/AndroidManifest.xml"
+      - run: |
+          rm -rf android
+          flutter create --platforms=android --org com.phenixa --project-name phenixa_notes .
+          cp "$RUNNER_TEMP/AndroidManifest.xml" android/app/src/main/AndroidManifest.xml
+          python3 scripts/patch_android.py
+      - run: cp -r assets/icons/mipmap-* android/app/src/main/res/
+      - run: flutter pub get
+      - run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PHENIXA-Notes-Android
+          path: build/app/outputs/flutter-apk/app-release.apk
