@@ -6,6 +6,10 @@ version: 1.0.0+1
 environment:
   sdk: '>=3.0.0 <4.0.0'
 
+dependency_overrides:
+  record_platform_interface: 2.0.0
+  record_linux: 0.10.0
+
 dependencies:
   flutter:
     sdk: flutter
@@ -17,7 +21,7 @@ dependencies:
   table_calendar: ^3.1.2
   image_picker: ^1.1.2
   path_provider: ^2.1.4
-  record: ^5.1.0
+  record: 5.1.0
   audioplayers: ^5.2.1
   video_player: ^2.9.2
   intl: ^0.19.0
