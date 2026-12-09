@@ -18,15 +18,14 @@ dependencies:
   image_picker: ^1.1.2
   path_provider: ^2.1.4
   record: 5.1.0
-  record_platform_interface: 2.0.0
-  record_linux: 0.9.2
   audioplayers: ^5.2.1
   video_player: ^2.9.2
   intl: ^0.19.0
 
 dependency_overrides:
-  record_platform_interface: 2.0.0
-  record_linux: 0.9.2
+  # Keep the implementation and interface versions aligned with record 5.1.0.
+  record_platform_interface: 1.6.0
+  record_linux: 0.7.2
 
 flutter:
   uses-material-design: true
