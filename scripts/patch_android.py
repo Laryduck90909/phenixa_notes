@@ -4,6 +4,7 @@
 - shared_preferences_android 2.4.x يحتاج Kotlin >= 1.9
 - desugar_jdk_libs 2.0.4 يحتاج AGP >= 8.x
 - flutter_local_notifications يحتاج core library desugaring + multiDex
+- بعض إضافات Android لا تعرّف compileSdkVersion؛ نضبطه عند تطبيق Android library plugin.
 """
 import re
 import sys
@@ -12,6 +13,7 @@ from pathlib import Path
 AGP_VERSION = "8.3.0"
 KOTLIN_VERSION = "1.9.24"
 GRADLE_VERSION = "8.4"
+COMPILE_SDK_VERSION = 34
 
 
 def die(msg):
@@ -26,8 +28,11 @@ def read(p):
 
 settings = Path("android/settings.gradle")
 s = read(settings)
-s2, n1 = re.subn(r'(id\s+"com\.android\.application"\s+version\s+")[^"]+(")', rf"\g<1>{AGP_VERSION}\2", s)
-s2, n2 = re.subn(r'(id\s+"org\.jetbrains\.kotlin\.android"\s+version\s+")[^"]+(")', rf"\g<1>{KOTLIN_VERSION}\2", s2)
+s2, n1 = re.subn(r'(id\s+"com\.android\.application"\s+version\s+")[^"]+(" )', rf"\g<1>{AGP_VERSION}\2", s)
+# Flutter's generated settings.gradle does not include whitespace before the closing quote.
+if n1 == 0:
+    s2, n1 = re.subn(r'(id\s+"com\.android\.application"\s+version\s+")[^"]+(" )?', rf"\g<1>{AGP_VERSION}\2", s)
+s2, n2 = re.subn(r'(id\s+"org\.jetbrains\.kotlin\.android"\s+version\s+")[^"]+(" )?', rf"\g<1>{KOTLIN_VERSION}\2", s2)
 if n1 != 1 or n2 != 1:
     die("لم أجد أسطر إصدار AGP/Kotlin في android/settings.gradle")
 if s2 != s:
@@ -42,6 +47,25 @@ if n != 1:
 if w2 != w:
     wrapper.write_text(w2, encoding="utf-8")
     print(f"gradle-wrapper: Gradle {GRADLE_VERSION}")
+
+# Supply an SDK level to Android library plugins (including record_android) that
+# omit one. Register on plugin application so the value is present before their
+# Android configuration is evaluated.
+root_build = Path("android/build.gradle")
+root_src = read(root_build)
+marker = "// Set a fallback compile SDK for Android library plugins."
+if marker not in root_src:
+    root_src = root_src.rstrip() + f'''\n\n{marker}
+subprojects {{ subproject ->
+    subproject.plugins.withId("com.android.library") {{
+        subproject.android {{
+            compileSdkVersion {COMPILE_SDK_VERSION}
+        }}
+    }}
+}}
+'''
+    root_build.write_text(root_src, encoding="utf-8")
+    print(f"build.gradle: fallback library compileSdkVersion {COMPILE_SDK_VERSION}")
 
 path = Path("android/app/build.gradle")
 src = read(path)
