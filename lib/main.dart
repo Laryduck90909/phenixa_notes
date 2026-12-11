@@ -445,9 +445,17 @@ class _HomePageState extends State<HomePage> {
     tasks = _loadList(prefs, 'phenixa_tasks', Task.fromJson);
     notes = _loadList(prefs, 'phenixa_notes', Note.fromJson);
 
-    for (final e in [...entries, ...tasks, ...notes]) {
-      if (e.id >= _nextId) _nextId = e.id + 1;
-    }
+    for (final e in entries) {
+  if (e.id >= _nextId) _nextId = e.id + 1;
+}
+
+for (final t in tasks) {
+  if (t.id >= _nextId) _nextId = t.id + 1;
+}
+
+for (final n in notes) {
+  if (n.id >= _nextId) _nextId = n.id + 1;
+}
     if (mounted) setState(() {});
   }
 
@@ -1655,7 +1663,12 @@ class _DiaryTabState extends State<DiaryTab> {
                                   color: Theme.of(ctx).colorScheme.primary)
                               : null,
                         ),
-                        child: Text(m.isEmpty ? '—' : m, fontSize: 20),
+                        child: Text(
+  m.isEmpty ? '—' : m,
+  style: const TextStyle(
+    fontSize: 20,
+  ),
+),
                       ),
                     );
                   }).toList(),
