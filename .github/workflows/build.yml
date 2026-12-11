@@ -1,17 +1,22 @@
 name: Build PHENIXA Notes
-on: [push, workflow_dispatch]
+
+on:
+  - push
+  - workflow_dispatch
 
 jobs:
   ios:
     name: iOS (iPhone)
     runs-on: macos-latest
+
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
+
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.24.0'
+          flutter-version: "3.24.0"
           channel: stable
           cache: true
 
@@ -39,6 +44,7 @@ jobs:
           cp "$RUNNER_TEMP/ours/AndroidManifest.xml" android/app/src/main/AndroidManifest.xml
 
       - run: flutter pub get
+
       - run: flutter build ios --release --no-codesign
 
       - name: Package unsigned IPA
@@ -57,26 +63,46 @@ jobs:
   android:
     name: Android
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "17"
+
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.24.0'
+          flutter-version: "3.24.0"
           channel: stable
           cache: true
-      - run: cp android/app/src/main/AndroidManifest.xml "$RUNNER_TEMP/AndroidManifest.xml"
-      - run: |
+
+      - name: Save AndroidManifest
+        run: |
+          cp android/app/src/main/AndroidManifest.xml "$RUNNER_TEMP/AndroidManifest.xml"
+
+      - name: Generate Android scaffold
+        run: |
           rm -rf android
           flutter create --platforms=android --org com.phenixa --project-name phenixa_notes .
           cp "$RUNNER_TEMP/AndroidManifest.xml" android/app/src/main/AndroidManifest.xml
           python3 scripts/patch_android.py
-      - run: cp -r assets/icons/mipmap-* android/app/src/main/res/
+
+      - name: Force minSdk 23
+        run: |
+          find android -name "*.gradle*" -type f -exec sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/g' {} \;
+          find android -name "*.gradle*" -type f -exec sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 23/g' {} \;
+          find android -name "*.gradle*" -type f -exec sed -i 's/minSdkVersion 21/minSdkVersion 23/g' {} \;
+
+      - name: Copy Android icons
+        run: |
+          cp -r assets/icons/mipmap-* android/app/src/main/res/
+
       - run: flutter pub get
+
       - run: flutter build apk --release
+
       - uses: actions/upload-artifact@v4
         with:
           name: PHENIXA-Notes-Android
