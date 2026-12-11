@@ -25,10 +25,5 @@ dependencies:
   video_player: ^2.9.2
   intl: ^0.19.0
 
-dependency_overrides:
-  # Keep the implementation and interface versions aligned with record 5.1.0.
-  record_platform_interface: 1.6.0
-  record_linux: 0.7.2
-
 flutter:
   uses-material-design: true
